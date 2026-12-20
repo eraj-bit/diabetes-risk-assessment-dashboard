@@ -1,0 +1,662 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diabetes Risk Assessment Dashboard</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 30px;
+      background: #f4f6f9;
+      color: #243447;
+    }
+
+    h1 {
+      color: #17466b;
+    }
+
+    .chart-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      max-width: 850px;
+      margin-top: 20px;
+    }
+
+    #chart {
+      width: 100%;
+    }
+
+    #message {
+      color: #287a4b;
+    }
+    .chart-description {
+  font-size: 14px;
+  color: #555;
+  line-height: 1.6;
+  margin-top: 12px;
+  padding: 8px;
+}
+
+.intro {
+  font-size: 16px;
+  line-height: 1.6;
+  color: #444;
+}
+
+.dataset-note {
+  font-size: 14px;
+  color: #555;
+  margin-top: 12px;
+}
+
+.disclaimer {
+  background-color: #fff3cd;
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+  </style>
+</head>
+
+<body>
+
+  <h1>Diabetes Risk Assessment Dashboard</h1>
+  <p class="intro">
+  This interactive dashboard explores diabetes risk patterns among 15,000 participants.
+  It presents risk distribution and compares important health indicators, including
+  BMI, fasting blood sugar, HbA1c, gender, and physical activity level.
+</p>
+  <p>Explore diabetes risk distribution among 15,000 records.</p>
+  <p class="dataset-note">
+  <strong>Dataset:</strong> This dashboard uses a dataset of 15,000 participants
+  containing demographic, lifestyle, and clinical indicators associated with diabetes risk.
+</p>
+<p class="disclaimer">
+  <strong>Important:</strong> This dashboard is intended for educational and
+  research purposes only. The risk categories shown are not a validated clinical
+  prediction tool and should not be used to diagnose diabetes.
+</p>
+<div style="display:flex; gap:15px; flex-wrap:wrap; margin:25px 0;">
+<div class="chart-card">
+  <h2>Filter by Diabetes Risk</h2>
+  <select id="risk-filter">
+    <option value="All">All Risk Categories</option>
+    <option value="Low">Low Risk</option>
+    <option value="Moderate">Moderate Risk</option>
+    <option value="High">High Risk</option>
+  </select>
+  <button id="reset-filter" type="button">Reset Filter</button>
+  
+</div>
+  <div class="chart-card">
+    <h3>Total Records</h3>
+    <h2 id="total-count">15,000</h2>
+  </div>
+
+  <div class="chart-card">
+    <h3>Low Risk</h3>
+    <h2 id="low-count" style="color:green;">9,000</h2>
+  </div>
+
+  <div class="chart-card">
+    <h3>Moderate Risk</h3>
+    <h2 id="moderate-count" style="color:orange;">3,750</h2>
+  </div>
+
+  <div class="chart-card">
+    <h3>High Risk</h3>
+    <h2 id="high-count" style="color:red;">2,250</h2>
+  </div>
+
+</div>
+  <div class="chart-card">
+    <h2>Diabetes Risk Distribution</h2>
+    <div id="chart"></div>
+    <p class="chart-description">
+  This chart shows the proportion of participants classified as having low,
+  moderate, and high diabetes risk.
+</p>
+    <h2>Average BMI by Diabetes Risk Category</h2>
+<div id="bmi-chart"></div>
+<p class="chart-description">
+  This chart compares the average Body Mass Index (BMI) across the three
+  diabetes risk categories. It helps explore the relationship between BMI
+  and diabetes risk in the dataset.
+</p>
+    <p id="message">Loading dataset...</p>
+  </div>
+<div class="chart-card">
+  <h2>Average Fasting Blood Sugar by Risk Category</h2>
+  <div id="sugar-chart"></div>
+</div>
+<p class="chart-description">
+  This chart compares average fasting blood sugar levels across the diabetes
+  risk categories and highlights differences between the groups.
+</p>
+<div class="chart-card">
+  <h2>Average HbA1c by Diabetes Risk Category</h2>
+  <div id="hba1c-chart"></div>
+  <p class="chart-description">
+  This chart compares average HbA1c levels across the diabetes risk categories.
+  HbA1c provides an indication of average blood glucose levels over the
+  preceding two to three months.
+</p>
+</div>
+<div class="chart-card">
+  <h2>Diabetes Risk Distribution by Gender</h2>
+  <div id="gender-chart"></div>
+  <p class="chart-description">
+  This chart compares the number of male and female participants across
+  the low, moderate, and high diabetes risk categories.
+</p>
+</div>
+<div class="chart-card">
+  <h2>Diabetes Risk by Physical Activity Level</h2>
+  <div id="activity-chart"></div>
+  <p class="chart-description">
+  This chart compares diabetes risk categories across different physical
+  activity levels and helps explore the relationship between lifestyle
+  behaviour and diabetes risk.
+</p>
+</div>
+  <script type="module">
+    import * as Plot from
+      "https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6/+esm";
+
+    import {csvParse, autoType} from
+      "https://cdn.jsdelivr.net/npm/d3-dsv@3/+esm";
+
+    async function createChart() {
+      try {
+       const response = await fetch("./diabetes_risk_data.csv");
+
+if (!response.ok) {
+  throw new Error("Dataset file not found.");
+}
+
+const csvText = await response.text();
+const data = csvParse(csvText, autoType);
+const bmiSummary = ["Low", "Moderate", "High"].map(category => {
+  const group = data.filter(d => d.diabetes_risk === category);
+
+  const averageBMI = group.reduce(
+    (sum, d) => sum + Number(d.bmi), 0
+  ) / group.length;
+
+  return {
+    category: category,
+    averageBMI: averageBMI
+  };
+});
+
+const bmiChart = Plot.plot({
+  width: 750,
+  height: 350,
+  x: {
+    label: "Diabetes Risk Category"
+  },
+  y: {
+    label: "Average BMI",
+    grid: true
+  },
+  marks: [
+    Plot.barY(bmiSummary, {
+      x: "category",
+      y: "averageBMI",
+      fill: "category"
+    }),
+    Plot.text(bmiSummary, {
+      x: "category",
+      y: "averageBMI",
+      text: d => d.averageBMI.toFixed(2),
+      dy: -10
+    })
+  ]
+});
+
+document.querySelector("#bmi-chart").append(bmiChart);
+const sugarSummary = ["Low", "Moderate", "High"].map(category => {
+  const group = data.filter(d => d.diabetes_risk === category);
+
+  const averageSugar = group.reduce(
+    (sum, d) => sum + Number(d.fasting_blood_sugar), 0
+  ) / group.length;
+
+  return {
+    category: category,
+    averageSugar: averageSugar
+  };
+});
+
+const sugarChart = Plot.plot({
+  width: 750,
+  height: 350,
+  marginLeft: 70,
+  x: {
+    label: "Diabetes Risk Category",
+    domain: ["Low", "Moderate", "High"]
+  },
+  y: {
+    label: "Average Fasting Blood Sugar",
+    grid: true
+  },
+  color: {
+    domain: ["Low", "Moderate", "High"],
+    range: ["#2ca02c", "#ff9f1c", "#d62728"]
+  },
+  marks: [
+    Plot.barY(sugarSummary, {
+      x: "category",
+      y: "averageSugar",
+      fill: "category"
+    }),
+    Plot.text(sugarSummary, {
+      x: "category",
+      y: "averageSugar",
+      text: d => d.averageSugar.toFixed(1),
+      dy: -10
+    })
+  ]
+});
+
+document.querySelector("#sugar-chart").append(sugarChart);
+const hba1cSummary = ["Low", "Moderate", "High"].map(category => {
+  const group = data.filter(d => d.diabetes_risk === category);
+
+  const averageHbA1c = group.reduce(
+    (sum, d) => sum + Number(d.hba1c_level), 0
+  ) / group.length;
+
+  return {
+    category: category,
+    averageHbA1c: averageHbA1c
+  };
+});
+
+const hba1cChart = Plot.plot({
+  width: 750,
+  height: 350,
+  marginLeft: 70,
+  x: {
+    label: "Diabetes Risk Category",
+    domain: ["Low", "Moderate", "High"]
+  },
+  y: {
+    label: "Average HbA1c Level (%)",
+    grid: true
+  },
+  color: {
+    domain: ["Low", "Moderate", "High"],
+    range: ["#2ca02c", "#ff9f1c", "#d62728"]
+  },
+  marks: [
+    Plot.barY(hba1cSummary, {
+      x: "category",
+      y: "averageHbA1c",
+      fill: "category"
+    }),
+    Plot.text(hba1cSummary, {
+      x: "category",
+      y: "averageHbA1c",
+      text: d => d.averageHbA1c.toFixed(2),
+      dy: -10
+    })
+  ]
+});
+
+document.querySelector("#hba1c-chart").append(hba1cChart);
+
+const genderSummary = ["Low", "Moderate", "High"].flatMap(category => {
+  const genders = ["Male", "Female"];
+
+  return genders.map(gender => ({
+    category: category,
+    gender: gender,
+    count: data.filter(d =>
+      d.diabetes_risk === category && d.gender === gender
+    ).length
+  }));
+});
+
+const genderChart = Plot.plot({
+  width: 750,
+  height: 350,
+  x: {
+    label: "Diabetes Risk Category",
+    domain: ["Low", "Moderate", "High"]
+  },
+  y: {
+    label: "Number of Participants",
+    grid: true
+  },
+  color: {
+    domain: ["Male", "Female"],
+    range: ["#377eb8", "#e377c2"]
+  },
+  marks: [
+    Plot.barY(genderSummary, {
+      x: "category",
+      y: "count",
+      fill: "gender",
+      fx: null
+    })
+  ]
+});
+
+document.querySelector("#gender-chart").append(genderChart);
+const activitySummary = ["Low", "Moderate", "High"].flatMap(category => {
+  return ["Low", "Moderate", "High"].map(activity => ({
+    category: category,
+    activity: activity,
+    count: data.filter(d =>
+      d.diabetes_risk === category &&
+      d.physical_activity_level === activity
+    ).length
+  }));
+});
+
+const activityChart = Plot.plot({
+  width: 750,
+  height: 350,
+  x: {
+    label: "Diabetes Risk Category",
+    domain: ["Low", "Moderate", "High"]
+  },
+  y: {
+    label: "Number of Participants",
+    grid: true
+  },
+  color: {
+    domain: ["Low", "Moderate", "High"],
+    range: ["#2ca02c", "#ff9f1c", "#d62728"]
+  },
+  marks: [
+    Plot.barY(activitySummary, {
+      x: "category",
+      y: "count",
+      fill: "activity"
+    })
+  ]
+});
+
+document.querySelector("#activity-chart").append(activityChart);
+const riskFilter = document.querySelector("#risk-filter");
+
+
+riskFilter.addEventListener("change", () => {
+  const selectedRisk = riskFilter.value;
+
+  const filteredData = selectedRisk === "All"
+    ? data
+    : data.filter(d => d.diabetes_risk === selectedRisk);
+
+  // Update summary cards
+  document.querySelector("#total-count").textContent =
+    filteredData.length.toLocaleString();
+
+  document.querySelector("#low-count").textContent =
+    filteredData.filter(d => d.diabetes_risk === "Low").length.toLocaleString();
+
+  document.querySelector("#moderate-count").textContent =
+    filteredData.filter(d => d.diabetes_risk === "Moderate").length.toLocaleString();
+
+  document.querySelector("#high-count").textContent =
+    filteredData.filter(d => d.diabetes_risk === "High").length.toLocaleString();
+
+  const categories = ["Low", "Moderate", "High"];
+
+  const riskColors = {
+    domain: categories,
+    range: ["#2ca02c", "#ff9f1c", "#d62728"]
+  };
+
+  // 1. Risk distribution
+  const riskSummary = categories.map(category => ({
+    category,
+    count: filteredData.filter(d => d.diabetes_risk === category).length
+  }));
+
+  const riskChart = Plot.plot({
+    width: 750,
+    height: 350,
+    x: {label: "Diabetes Risk Category", domain: categories},
+    y: {label: "Number of Participants", grid: true},
+    color: riskColors,
+    marks: [
+      Plot.barY(riskSummary, {
+        x: "category",
+        y: "count",
+        fill: "category"
+      }),
+      Plot.text(riskSummary, {
+        x: "category",
+        y: "count",
+        text: d => d.count.toLocaleString(),
+        dy: -10
+      })
+    ]
+  });
+
+  document.querySelector("#chart").replaceChildren(riskChart);
+
+  // Function to calculate average values
+  function makeAverageChart(column, label, containerId) {
+    const summary = categories.map(category => {
+      const values = filteredData
+        .filter(d => d.diabetes_risk === category)
+        .map(d => Number(d[column]))
+        .filter(Number.isFinite);
+
+      const average = values.length
+        ? values.reduce((sum, value) => sum + value, 0) / values.length
+        : 0;
+
+      return {category, average};
+    });
+
+    const chart = Plot.plot({
+      width: 750,
+      height: 350,
+      marginLeft: 75,
+      x: {label: "Diabetes Risk Category", domain: categories},
+      y: {label, grid: true},
+      color: riskColors,
+      marks: [
+        Plot.barY(summary, {
+          x: "category",
+          y: "average",
+          fill: "category"
+        }),
+        Plot.text(summary, {
+          x: "category",
+          y: "average",
+          text: d => d.average.toFixed(2),
+          dy: -10
+        })
+      ]
+    });
+
+    document.querySelector(containerId).replaceChildren(chart);
+  }
+
+  // 2. Average BMI
+  makeAverageChart("bmi", "Average BMI", "#bmi-chart");
+
+  // 3. Average fasting blood sugar
+  makeAverageChart(
+    "fasting_blood_sugar",
+    "Average Fasting Blood Sugar",
+    "#sugar-chart"
+  );
+
+  // 4. Average HbA1c
+  makeAverageChart("hba1c_level", "Average HbA1c", "#hba1c-chart");
+
+  // 5. Diabetes risk by gender
+  const genders = [...new Set(
+    filteredData.map(d => d.gender).filter(Boolean)
+  )];
+
+  const genderSummary = categories.flatMap(category =>
+    genders.map(gender => ({
+      category,
+      gender,
+      count: filteredData.filter(d =>
+        d.diabetes_risk === category && d.gender === gender
+      ).length
+    }))
+  );
+
+  const genderChart = Plot.plot({
+    width: 750,
+    height: 350,
+    x: {label: "Diabetes Risk Category", domain: categories},
+    y: {label: "Number of Participants", grid: true},
+    color: {legend: true},
+    marks: [
+      Plot.barY(genderSummary, {
+        x: "category",
+        y: "count",
+        fill: "gender"
+      })
+    ]
+  });
+
+  document.querySelector("#gender-chart").replaceChildren(genderChart);
+
+  // 6. Diabetes risk by physical activity
+  const activities = [...new Set(
+    filteredData.map(d => d.physical_activity_level).filter(Boolean)
+  )];
+
+  const activitySummary = categories.flatMap(category =>
+    activities.map(activity => ({
+      category,
+      activity,
+      count: filteredData.filter(d =>
+        d.diabetes_risk === category &&
+        d.physical_activity_level === activity
+      ).length
+    }))
+  );
+
+  const activityChart = Plot.plot({
+    width: 750,
+    height: 350,
+    x: {label: "Diabetes Risk Category", domain: categories},
+    y: {label: "Number of Participants", grid: true},
+    color: {legend: true},
+    marks: [
+      Plot.barY(activitySummary, {
+        x: "category",
+        y: "count",
+        fill: "activity"
+      })
+    ]
+  });
+
+  document.querySelector("#activity-chart").replaceChildren(activityChart);
+});
+
+document.querySelector("#reset-filter").addEventListener("click", () => {
+  riskFilter.value = "All";
+  riskFilter.dispatchEvent(new Event("change"));
+  riskFilter.value = "All";
+riskFilter.dispatchEvent(new Event("change"));
+});
+const lowRisk = data.filter(d => d.diabetes_risk === "Low").length;
+const moderateRisk = data.filter(d => d.diabetes_risk === "Moderate").length;
+const highRisk = data.filter(d => d.diabetes_risk === "High").length;
+
+document.getElementById("total-count").textContent = data.length.toLocaleString();
+document.getElementById("low-count").textContent = lowRisk.toLocaleString();
+document.getElementById("moderate-count").textContent = moderateRisk.toLocaleString();
+document.getElementById("high-count").textContent = highRisk.toLocaleString();
+        const chart = Plot.plot({
+          width: 750,
+          height: 400,
+          marginLeft: 65,
+
+          x: {
+  label: "Diabetes Risk Category",
+  domain: ["Low", "Moderate", "High"]
+},
+
+          y: {
+            label: "Number of Records",
+            grid: true
+          },
+          color: {
+  domain: ["Low", "Moderate", "High"],
+  range: ["#2ca02c", "#ff9f1c", "#d62728"]
+},
+
+          marks: [
+          Plot.barY(
+  data,
+  Plot.groupX(
+    {y: "count"},
+    {
+      x: "diabetes_risk",
+      fill: "diabetes_risk"
+    }
+  )
+),
+            Plot.ruleY([0])
+          ]
+        });
+
+        document.querySelector("#chart").append(chart);
+
+        document.querySelector("#message").textContent =
+          "Dataset loaded successfully: " + data.length + " records.";
+
+      } catch (error) {
+        document.querySelector("#message").textContent =
+          "Error: " + error.message;
+      }
+    }
+
+    createChart();
+  </script>
+
+<section class="chart-card">
+  <h2>Key Findings</h2>
+  <ul>
+    <li><strong>Low risk:</strong> 9,000 participants (60%) were classified as low risk.</li>
+    <li><strong>Moderate risk:</strong> 3,750 participants (25%) were classified as moderate risk.</li>
+    <li><strong>High risk:</strong> 2,250 participants (15%) were classified as high risk.</li>
+    <li>Average fasting blood sugar and HbA1c levels were higher in the high-risk group than in the low-risk group.</li>
+    <li>The dashboard allows users to explore differences between risk categories through interactive filtering.</li>
+  </ul>
+</section>
+
+<section class="chart-card">
+  <h2>Methodology and Limitations</h2>
+
+  <h3>Methodology</h3>
+  <ul>
+    <li>The dashboard uses a dataset containing 15,000 participants.</li>
+    <li>Demographic, lifestyle and clinical variables were explored.</li>
+    <li>Participants were grouped into low, moderate and high diabetes-risk categories.</li>
+    <li>Observable Plot was used to create interactive data visualizations.</li>
+    <li>Descriptive statistics were used to compare risk groups.</li>
+  </ul>
+
+  <h3>Limitations</h3>
+  <ul>
+    <li>The findings depend on the quality and representativeness of the available dataset.</li>
+    <li>Some variables contain missing values.</li>
+    <li>The dashboard does not establish causal relationships.</li>
+    <li>Risk categories are not a validated clinical prediction tool.</li>
+    <li>The dashboard must not be used to diagnose diabetes or replace medical advice.</li>
+  </ul>
+</section>
+
+</body>
+</html>
